@@ -121,6 +121,33 @@ tr:hover td { background: #e1f5ee; cursor: pointer; }
   border:1px solid #2c4a6b; border-radius:7px; font-size:.76rem; font-weight:600;
   cursor:pointer; display:inline-flex; width:auto; transition:all .15s; }
 .header .who button:hover { background:#182f47; color:#e8f0f7; border-color:#3f6287; }
+
+/* ── पुरानी entry बदलना ── */
+.edit-bar { display:none; margin:0 18px 16px; padding:12px 16px; border-radius:10px;
+  background:#fff4e5; border:2px solid #f0c48a; font-size:.88rem; font-weight:700;
+  color:#8a5410; align-items:center; gap:12px; flex-wrap:wrap; }
+.edit-bar.on { display:flex; }
+.edit-bar .sp { margin-left:auto; display:flex; gap:8px; }
+.edit-bar button { display:inline-flex; width:auto; padding:6px 14px; border-radius:7px;
+  font-size:.79rem; font-weight:700; border:none; cursor:pointer; }
+.edit-bar .b-x { background:#fff; color:#8a5410; border:1.5px solid #e0b57a; }
+.srch { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:12px 14px; align-items:end; }
+.srch .fg { display:flex; flex-direction:column; gap:5px; }
+.srch label { font-size:.73rem; font-weight:700; color:#5b7c99; text-transform:uppercase;
+  letter-spacing:.3px; text-align:left; margin:0; padding:0; }
+.srch input { width:100%; padding:9px 12px; border:1.5px solid #dde5ee;
+  border-radius:9px; font-size:.92rem; }
+.srch input:focus { outline:none; border-color:#0f6e56; box-shadow:0 0 0 3px rgba(15,110,86,.12); }
+#srchBody td { font-size:.78rem; padding:6px 8px; }
+#srchBody .b-ed { padding:4px 11px; background:#8a5410; color:#fff; border:none;
+  border-radius:6px; font-size:.74rem; font-weight:700; cursor:pointer; }
+#srchBody .b-ed:hover { background:#6d4209; }
+
+#srchBody .b-lock { padding:4px 11px; background:#f2e9da; color:#8a5410;
+  border:1.5px solid #e0cfae; border-radius:6px; font-size:.73rem;
+  font-weight:700; cursor:not-allowed; white-space:nowrap; }
+#srchBody tr.locked td { background:#fdfaf4; }
 </style>
 </head>
 <body>
@@ -227,11 +254,18 @@ tr:hover td { background: #e1f5ee; cursor: pointer; }
   <a href="soft_bound.html"><button class="nv"><span class="dot" style="background:#6aaa3a"></span>Soft Bound</button></a>
   <a href="laghu_ati_laghu.html"><button class="nv"><span class="dot" style="background:#b07edd"></span>Laghu &amp; Ati Laghu</button></a>
   <a href="add_book.html"><button class="nv"><span class="dot" style="background:#d9a441"></span>नई किताब</button></a>
+  <a href="bulk_import.html"><button class="nv"><span class="dot" style="background:#7fb3d5"></span>Bulk Import</button></a>
 </div>
 <div id="syncStatus" style="display:none;font-size:.85rem;font-weight:600;padding:10px 18px;margin:12px 16px 0;border-radius:8px;"></div>
 
 <div class="container">
 
+  <div class="edit-bar" id="editBar">
+    <span id="editMsg">—</span>
+    <span class="sp">
+      <button class="b-x" onclick="cancelEdit()">छोड़ दें</button>
+    </span>
+  </div>
   <div id="entrySection" class="locked">
     <div class="lock-overlay">🔒 Google Sheet से connect होने के बाद entry unlock होगी।</div>
 
@@ -381,12 +415,12 @@ tr:hover td { background: #e1f5ee; cursor: pointer; }
               <option value="Kartikey-09(Rajesh Yadav)">Kartikey-09(Rajesh Yadav)</option>
               <option value="Kartikey-10(Rakesh Kumar Agrahari)">Kartikey-10(Rakesh Kumar Agrahari)</option>
             </optgroup>
-            <optgroup label="वैभव शर्मा (Vaibhav Sharma)">
-              <option value="Vaibhav-01(Jai Prakash Prajapati)">Vaibhav-01(Jai Prakash Prajapati)</option>
-              <option value="Vaibhav-02(Arvind Kumar Tiwari)">Vaibhav-02(Arvind Kumar Tiwari)</option>
-              <option value="Vaibhav-03(Sanjay Kumar)">Vaibhav-03(Sanjay Kumar)</option>
-              <option value="Vaibhav-04(Virender Mishra)">Vaibhav-04(Virender Mishra)</option>
-              <option value="Vaibhav-05(Bajrangi)">Vaibhav-05(Bajrangi)</option>
+            <optgroup label="सुधांशु शुक्ला (Sudhanshu Shukla)">
+              <option value="Sudhanshu-01(Jai Prakash Prajapati)">Sudhanshu-01(Jai Prakash Prajapati)</option>
+              <option value="Sudhanshu-02(Arvind Kumar Tiwari)">Sudhanshu-02(Arvind Kumar Tiwari)</option>
+              <option value="Sudhanshu-03(Sanjay Kumar)">Sudhanshu-03(Sanjay Kumar)</option>
+              <option value="Sudhanshu-04(Virender Mishra)">Sudhanshu-04(Virender Mishra)</option>
+              <option value="Sudhanshu-05(Bajrangi)">Sudhanshu-05(Bajrangi)</option>
             </optgroup>
             <optgroup label="आनंद शुक्ला (Anand Shukla)">
               <option value="Anand-01(Vikas)">Anand-01(Vikas)</option>
@@ -438,6 +472,53 @@ tr:hover td { background: #e1f5ee; cursor: pointer; }
             No records yet. Fill the form and click Save.</td></tr>
         </tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- ── पुरानी entry खोजकर बदलें ─────────────────────────────── -->
+  <div class="card">
+    <div class="section-title" style="background:#8a5410;">✏️ पुरानी entry बदलें</div>
+    <div class="form-body">
+      <div class="srch">
+        <div class="fg">
+          <label>S.N.</label>
+          <input type="number" id="qSn" placeholder="जैसे 27" onkeydown="if(event.key==='Enter')searchEntries()">
+        </div>
+        <div class="fg">
+          <label>Book Code</label>
+          <input type="text" id="qCode" placeholder="जैसे 48" onkeydown="if(event.key==='Enter')searchEntries()">
+        </div>
+        <div class="fg">
+          <label>Exit Date — से</label>
+          <input type="date" id="qFrom">
+        </div>
+        <div class="fg">
+          <label>Exit Date — तक</label>
+          <input type="date" id="qTo">
+        </div>
+      </div>
+      <div class="btn-row" style="padding:16px 0 0;">
+        <button class="btn-save" style="background:#8a5410" onclick="searchEntries()">🔍 खोजें</button>
+        <button class="btn-clear" onclick="clearSearch()">🗑️ साफ़ करें</button>
+      </div>
+      <div class="note" id="srchNote" style="margin-top:10px"></div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr>
+          <th>S.N.</th><th>Exit Date</th><th>Code</th><th>Name</th><th>Edition</th>
+          <th>Process</th><th class="num">Qty</th><th class="num">Total</th>
+          <th>किसने की</th><th>बदलें</th>
+        </tr></thead>
+        <tbody id="srchBody">
+          <tr><td colspan="10" style="text-align:center;color:#aaa;padding:18px;">
+            S.N. या Book Code डालकर खोजें</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="padding:0 18px 14px;font-size:.76rem;color:#7a8a99;line-height:1.6;">
+      हर बदलाव दर्ज होता है — किसने, कब, किस खाने में, पहले क्या था।
+      रद्द हो चुकी entry नहीं बदली जा सकती।
     </div>
   </div>
 
@@ -968,6 +1049,164 @@ function calcTotal() {
        (per > 1 ? ' ÷ ' + per : ''));
 }
 
+// ── पुरानी entry बदलना ───────────────────────────────────────────
+// हर बदलाव database के trigger से log होता है — form उसे छोड़ नहीं सकता
+let editId = null;
+let srchRows = [];
+let billedOf = {};   // entry_id -> बिल
+
+function setEditMode(row) {
+  editId = row ? row.id : null;
+  if (!row) {
+    const og = document.getElementById('ogRetired');
+    if (og) og.parentNode.removeChild(og);
+  }
+  const bar = document.getElementById('editBar');
+  const btn = document.querySelector('.btn-save');
+  if (!row) {
+    bar.classList.remove('on');
+    if (btn) btn.innerHTML = '💾 Save Record';
+    return;
+  }
+  bar.classList.add('on');
+  document.getElementById('editMsg').textContent =
+    '✏️ S.N. ' + row.id + ' बदल रहे हैं — ' + row.book_code + ' · ' + row.process +
+    '  (मूल entry: ' + (row.entered_by || '—') + ', ' + (row.entry_date || '—') + ')';
+  if (btn) btn.innerHTML = '💾 बदलाव सहेजें';
+}
+
+function cancelEdit() {
+  setEditMode(null);
+  clearForm();
+}
+
+async function searchEntries() {
+  const sn   = document.getElementById('qSn').value.trim();
+  const code = document.getElementById('qCode').value.trim();
+  const from = document.getElementById('qFrom').value;
+  const to   = document.getElementById('qTo').value;
+  if (!sn && !code && !from) {
+    note('srchNote', 'S.N., Book Code या तारीख़ — कुछ एक भरें', true);
+    return;
+  }
+  if ((from && !to) || (!from && to)) {
+    note('srchNote', 'दोनों तारीख़ें भरें, या दोनों खाली छोड़ें', true); return;
+  }
+  note('srchNote', 'खोज रहे हैं...');
+  let q = 'process_entry?select=id,exit_date,entry_date,book_code,name,edition,juje,size,' +
+          'page_type,process,machine,special_option,juje_range,rate,deductions,' +
+          'deduction_amount,net_rate,rate_per,juje_multiplier,quantity,total_amount,' +
+          'contractor,entered_by&cancelled=is.false&order=id.desc&limit=200';
+  if (sn)   q += '&id=eq.' + encodeURIComponent(sn);
+  if (code) q += '&book_code=eq.' + encodeURIComponent(code);
+  if (from) q += '&exit_date=gte.' + from + '&exit_date=lte.' + to;
+  try { srchRows = await sbFetch(q); }
+  catch (err) { note('srchNote', err.message, true); return; }
+
+  // कौन सी entry किस बिल में जा चुकी है — उन्हें बदला नहीं जा सकता
+  billedOf = {};
+  if (srchRows.length) {
+    const ids = srchRows.map(function (r) { return r.id; });
+    try {
+      for (let i = 0; i < ids.length; i += 150) {
+        const part = ids.slice(i, i + 150);
+        const b = await sbFetch('v_entry_bill?entry_id=in.(' + part.join(',') +
+                                ')&select=entry_id,bill_no,issue_date');
+        (b || []).forEach(function (x) { billedOf[x.entry_id] = x; });
+      }
+    } catch (err) { note('srchNote', 'बिल की जाँच नहीं हो सकी: ' + err.message, true); }
+  }
+
+  const tb = document.getElementById('srchBody');
+  if (!srchRows.length) {
+    tb.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#aaa;padding:18px;">कोई entry नहीं मिली</td></tr>';
+    note('srchNote', 'कोई entry नहीं मिली');
+    return;
+  }
+  const lock = Object.keys(billedOf).length;
+  note('srchNote', srchRows.length + ' entries मिलीं' +
+       (srchRows.length === 200 ? ' (पहली 200)' : '') +
+       (lock ? ' — इनमें ' + lock + ' बिल में जा चुकी हैं, वो नहीं बदलेंगी' : ''));
+  tb.innerHTML = srchRows.map(function (r, i) {
+    return '<tr class="' + (billedOf[r.id] ? 'locked' : '') + '"><td>' + r.id + '</td>' +
+      '<td>' + (r.exit_date || '—') + '</td>' +
+      '<td><strong>' + r.book_code + '</strong></td>' +
+      '<td title="' + (r.name || '') + '">' + String(r.name || '—').substring(0, 20) + '</td>' +
+      '<td>' + (r.edition || '—') + '</td>' +
+      '<td title="' + r.process + '">' + String(r.process).substring(0, 16) + '</td>' +
+      '<td class="num">' + inr(r.quantity) + '</td>' +
+      '<td class="num">' + r.total_amount + '</td>' +
+      '<td>' + (r.entered_by || '—') + '</td>' +
+      '<td>' + (billedOf[r.id]
+        ? '<span class="b-lock" title="बिल ' + billedOf[r.id].bill_no + ' · ' +
+          (billedOf[r.id].issue_date || '') + '">🔒 ' + billedOf[r.id].bill_no + '</span>'
+        : '<button class="b-ed" onclick="loadForEdit(' + i + ')">बदलें</button>') +
+      '</td></tr>';
+  }).join('');
+}
+
+function clearSearch() {
+  ['qSn','qCode','qFrom','qTo'].forEach(function (i) { document.getElementById(i).value = ''; });
+  srchRows = [];
+  document.getElementById('srchBody').innerHTML =
+    '<tr><td colspan="10" style="text-align:center;color:#aaa;padding:18px;">S.N. या Book Code डालकर खोजें</td></tr>';
+  note('srchNote', '');
+}
+
+// entry को form में भरो — cascade उसी क्रम में चलाना पड़ता है
+async function loadForEdit(i) {
+  const r = srchRows[i];
+  if (!r) return;
+  if (billedOf[r.id]) {
+    alert('यह entry बिल ' + billedOf[r.id].bill_no + ' में जा चुकी है — बदली नहीं जा सकती।\n' +
+          'सुधार ज़रूरी हो तो पहले वो बिल हटाना पड़ेगा।');
+    return;
+  }
+  setEditMode(r);
+  document.getElementById('bookCode').value = r.book_code;
+  await fetchBookAndRates(r.book_code);      // process की सूची भरेगी
+
+  document.getElementById('fProcess').value = r.process; onProcess();
+  document.getElementById('fMachine').value = r.machine || ''; onMachine();
+  document.getElementById('fSpecial').value = r.special_option || ''; onSpecial();
+  // juje range — label से मिलाओ, क्योंकि दर्ज label के रूप में है
+  const rs = document.getElementById('fRange');
+  for (let k = 0; k < rs.options.length; k++) {
+    if (rs.options[k].textContent.indexOf(r.juje_range) === 0) { rs.selectedIndex = k; break; }
+  }
+  onRange();
+
+  // कटौती वापस लगाओ
+  const picked = String(r.deductions || '').split(',').map(function (x) { return x.trim(); });
+  document.querySelectorAll('.dedChk').forEach(function (x) {
+    x.checked = picked.indexOf(x.value) !== -1;
+  });
+
+  document.getElementById('fQty').value      = r.quantity;
+  document.getElementById('fExitDate').value = r.exit_date || '';
+  document.getElementById('fEdition').value  = r.edition || '';
+  // पुरानी entry का contractor अब सूची में न हो (जैसे बंद हुए Vaibhav-01),
+  // तो उसे अस्थायी रूप से जोड़ दो — वरना खाना खाली रह जाता और operator को
+  // कोई नया नाम चुनना पड़ता, यानी पुरानी entry चुपचाप दूसरे के नाम चली जाती
+  const cs = document.getElementById('fContractor');
+  if (r.contractor && !Array.prototype.some.call(cs.options, function (o) { return o.value === r.contractor; })) {
+    const og = document.createElement('optgroup');
+    og.label = 'पुराना (अब बंद)';
+    og.id = 'ogRetired';
+    const op = document.createElement('option');
+    op.value = r.contractor; op.textContent = r.contractor;
+    og.appendChild(op);
+    cs.appendChild(og);
+  }
+  cs.value = r.contractor || '';
+  calcTotal();
+
+  const bar = document.getElementById('statusBar');
+  bar.className = 'status-bar status-saved';
+  bar.textContent = '✏️ S.N. ' + r.id + ' form में भर दी — बदलकर "बदलाव सहेजें" दबाएँ';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 // ── SAVE ─────────────────────────────────────────────────────────
 async function saveRecord() {
   if (!requireOperator()) return;
@@ -1037,6 +1276,31 @@ async function saveRecord() {
 
   setSyncStatus('saving');
   let saved;
+  if (editId) {
+    // बदलाव — entered_by और entry_date नहीं भेजे जाते, मूल रिकॉर्ड अछूता रहे
+    const upd = Object.assign({}, payload);
+    delete upd.entered_by;
+    try {
+      const out = await sbFetch('process_entry?id=eq.' + editId, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify(upd)
+      });
+      saved = (out || [])[0];
+    } catch (err) {
+      setSyncStatus('error', 'बदलाव सहेजा नहीं गया: ' + err.message);
+      return;
+    }
+    setSyncStatus('synced', 'S.N. ' + saved.id + ' बदल दी — बदलाव दर्ज हो गया');
+    const bar2 = document.getElementById('statusBar');
+    bar2.className = 'status-bar status-saved';
+    bar2.textContent = '✅ S.N. ' + saved.id + ' बदल दी — ₹' + saved.total_amount;
+    setEditMode(null);
+    clearForm();
+    loadToday();
+    if (srchRows.length) searchEntries();
+    return;
+  }
   try {
     const out = await sbFetch('process_entry', {
       method: 'POST',
@@ -1115,6 +1379,7 @@ function editRecord(i) {
 }
 
 function clearForm() {
+  if (editId) setEditMode(null);
   ['bookCode','bookName','bookJuje','bookSize','bookPT','fRate','fPer','fQty','fTotal','fExitDate','fEdition','fNetRate','fJujeMult']
     .forEach(function (id) { document.getElementById(id).value = ''; });
   document.querySelectorAll('.dedChk').forEach(function (x) { x.checked = false; });
@@ -1201,7 +1466,9 @@ async function cancelRow(i) {
       })
     });
   } catch (err) {
-    setSyncStatus('error', 'रद्द नहीं हुआ: ' + err.message);
+    setSyncStatus('error', /0 rows|no rows/i.test(err.message)
+      ? 'रद्द नहीं हुआ — यह entry शायद किसी बिल में जा चुकी है।'
+      : ('रद्द नहीं हुआ: ' + err.message));
     return;
   }
   setSyncStatus('synced', 'S.N. ' + r.id + ' रद्द हो गई — हिसाब में अब नहीं गिनी जाएगी');

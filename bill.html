@@ -333,6 +333,13 @@ tr.sub td { background:#f7edf0 !important; font-weight:700; color:#6b2338; }
   border:1px solid #2c4a6b; border-radius:7px; font-size:.76rem; font-weight:600;
   cursor:pointer; display:inline-flex; width:auto; transition:all .15s; }
 .header .who button:hover { background:#182f47; color:#e8f0f7; border-color:#3f6287; }
+
+.btn-row2 .b-save2 { background:#1f6f4a; color:#fff; }
+.btn-row2 .b-save2:hover { background:#17563a; }
+.btn-row2 .b-save2:disabled { background:#c3d5e4; cursor:not-allowed; }
+.saved-mark { display:none; margin:0 18px 16px; padding:11px 14px; border-radius:8px;
+  background:#e8f5e9; color:#1b5e20; font-size:.86rem; font-weight:700; }
+.saved-mark.on { display:block; }
 </style>
 </head>
 <body>
@@ -437,6 +444,7 @@ tr.sub td { background:#f7edf0 !important; font-weight:700; color:#6b2338; }
   <a href="soft_bound.html"><button class="nv"><span class="dot" style="background:#6aaa3a"></span>Soft Bound</button></a>
   <a href="laghu_ati_laghu.html"><button class="nv"><span class="dot" style="background:#b07edd"></span>Laghu &amp; Ati Laghu</button></a>
   <a href="add_book.html"><button class="nv"><span class="dot" style="background:#d9a441"></span>नई किताब</button></a>
+  <a href="bulk_import.html"><button class="nv"><span class="dot" style="background:#7fb3d5"></span>Bulk Import</button></a>
 </div>
 </div>
 <div id="syncStatus" class="noprint" style="display:none;font-size:.85rem;font-weight:600;padding:10px 18px;margin:12px 16px 0;border-radius:8px;"></div>
@@ -495,6 +503,7 @@ tr.sub td { background:#f7edf0 !important; font-weight:700; color:#6b2338; }
       </div>
       <div class="btn-row2">
         <button class="b-main"  onclick="run()">🧾 बिल बनाएँ</button>
+        <button class="b-save2" id="saveBillBtn" onclick="saveBill()" disabled>🔒 बिल सहेजें</button>
         <button class="b-print" onclick="window.print()">🖨️ Print</button>
         <button class="b-xl"    onclick="exportXlsx()">📥 Excel</button>
       </div>
@@ -503,6 +512,7 @@ tr.sub td { background:#f7edf0 !important; font-weight:700; color:#6b2338; }
       </div>
     </div>
     <div class="status2" id="status"></div>
+    <div class="saved-mark" id="savedMark"></div>
   </div>
 
   <div class="card" id="billSheet">
@@ -543,6 +553,32 @@ tr.sub td { background:#f7edf0 !important; font-weight:700; color:#6b2338; }
       <div>ठेकेदार के हस्ताक्षर</div>
       <div>जाँचकर्ता</div>
       <div>स्वीकृतकर्ता</div>
+    </div>
+  </div>
+
+
+  <div class="card noprint">
+    <div class="section-title" style="background:#5a3d5c;">📒 सहेजे हुए बिल</div>
+    <div class="record-count">
+      <span id="billCount">—</span>
+      <button onclick="loadBills()" style="padding:4px 12px;background:#5a3d5c;color:#fff;
+              border:none;border-radius:6px;font-size:.76rem;font-weight:700;cursor:pointer;">
+        🔄 दोबारा पढ़ें</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr>
+          <th>Bill No.</th><th>समूह</th><th>अवधि</th><th>Issue</th>
+          <th class="num">entries</th><th class="num">Final</th><th>बनाने वाला</th><th>स्थिति</th>
+        </tr></thead>
+        <tbody id="billBody">
+          <tr><td colspan="8" style="text-align:center;color:#aaa;padding:18px;">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="padding:0 18px 14px;font-size:.76rem;color:#7a8a99;line-height:1.6;">
+      बिल मिटाया नहीं जाता — रद्द करने पर निशान लगता है और उसकी entries दोबारा
+      बदलने लायक हो जाती हैं। रिकॉर्ड बना रहता है।
     </div>
   </div>
 
@@ -775,6 +811,25 @@ async function sbFetch(path) {
   }
 }
 
+// लिखने के लिए (POST/PATCH). sbFetch ऊपर सिर्फ़ पढ़ने के लिए है —
+// वो path ही लेता है और pagination करता है, method/body नहीं भेजता.
+async function sbWrite(path, opts) {
+  const tok = await authToken();
+  if (!tok) { authShowGate('Session खत्म हो गया — दोबारा login करें।'); throw new Error('login चाहिए'); }
+  const res = await fetch(SB_URL + '/rest/v1/' + path, {
+    method: opts.method,
+    headers: Object.assign({}, SB_HEAD, { Authorization: 'Bearer ' + tok,
+      'Content-Profile': 'gp' }, opts.headers || {}),
+    body: opts.body
+  });
+  if (!res.ok) {
+    let msg = res.status + ' ' + res.statusText;
+    try { const e = await res.json(); if (e.message) msg = e.message; if (e.details) msg += ' — ' + e.details; } catch (x) {}
+    throw new Error(msg);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
 function setSyncStatus(state, msg) {
   const el = document.getElementById('syncStatus');
   if (!el) return;
@@ -993,7 +1048,7 @@ async function run() {
   if ((from && !to) || (!from && to)) { say('err', '⚠️ दोनों तारीख़ें भरें, या दोनों खाली छोड़ें।'); return; }
 
   say('info', '📡 पढ़ रहे हैं...');
-  let q = 'v_process_report?select=exit_date,contractor,group_name,book_code,name,edition,juje,' +
+  let q = 'v_process_report?select=id,exit_date,contractor,group_name,book_code,name,edition,juje,' +
           'process,quantity,rate,net_rate,total_amount&order=contractor,exit_date,book_code' +
           '&group_name=eq.' + encodeURIComponent(grp);
   q += msQuery();
@@ -1015,7 +1070,12 @@ async function run() {
   document.getElementById('bProcess').textContent = picked.join(', ');
   render();
   document.getElementById('billSheet').style.display = 'block';
-  say('ok', '✅ बिल बन गया — ' + rows.length + ' entries, Final ' + rs(totals.final));
+  billSaved = false;
+  const btn = document.getElementById('saveBillBtn');
+  btn.disabled = false; btn.textContent = '🔒 बिल सहेजें';
+  document.getElementById('savedMark').className = 'saved-mark';
+  say('ok', '✅ बिल बन गया — ' + rows.length + ' entries, Final ' + rs(totals.final) +
+            '. सहेजने पर ये entries बदली नहीं जा सकेंगी।');
 }
 
 function render() {
@@ -1058,6 +1118,140 @@ function render() {
   document.getElementById('tPct').textContent      = rs(pct);
   document.getElementById('tFinal').textContent    = rs(final);
   document.getElementById('bWords').innerHTML      = '<b>अक्षरे:</b> ' + inWords(final);
+}
+
+// ── बिल सहेजना ───────────────────────────────────────────────────
+// सहेजते ही इसकी entries बदली नहीं जा सकेंगी — रोक database की policy
+// में है, इसलिए छपा हुआ बिल और database कभी अलग नहीं होंगे
+let billSaved = false;
+
+async function saveBill() {
+  if (!rows.length) { say('err', 'पहले बिल बनाएँ।'); return; }
+  const billNo = document.getElementById('fBillNo').value.trim();
+  const grp    = document.getElementById('fGroup').value;
+  const issue  = document.getElementById('fIssue').value;
+  const from   = document.getElementById('fFrom').value || null;
+  const to     = document.getElementById('fTo').value   || null;
+  const picked = msPicked();
+
+  if (!confirm('बिल ' + billNo + ' सहेजा जाएगा.\n\n' + rows.length +
+               ' entries इसमें बँध जाएँगी और उसके बाद बदली नहीं जा सकेंगी.\n\nआगे बढ़ें?')) return;
+
+  const btn = document.getElementById('saveBillBtn');
+  btn.disabled = true; btn.textContent = 'सहेज रहे हैं...';
+  let bill;
+  try {
+    const out = await sbWrite('bills', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+      body: JSON.stringify({
+        bill_no: billNo, group_name: grp,
+        processes: picked.length ? picked.join(', ') : null,
+        period_from: from, period_to: to, issue_date: issue,
+        grand_total: totals.grand, extra_pct: EXTRA_PCT,
+        extra_amount: totals.pct, final_amount: totals.final
+      })
+    });
+    bill = (out || [])[0];
+  } catch (err) {
+    btn.disabled = false; btn.textContent = '🔒 बिल सहेजें';
+    say('err', /duplicate|unique/i.test(err.message)
+      ? ('⚠️ Bill No. "' + billNo + '" पहले से दर्ज है — दूसरा नंबर डालें।')
+      : ('⚠️ बिल सहेजा नहीं गया: ' + err.message));
+    return;
+  }
+
+  // entries को बिल से बाँधो
+  const lines = rows.map(function (r) { return { bill_id: bill.id, entry_id: r.id }; });
+  try {
+    for (let i = 0; i < lines.length; i += 200) {
+      await sbWrite('bill_lines', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify(lines.slice(i, i + 200))
+      });
+    }
+  } catch (err) {
+    btn.disabled = false; btn.textContent = '🔒 बिल सहेजें';
+    say('err', /duplicate|unique/i.test(err.message)
+      ? '⚠️ इनमें से कोई entry पहले से किसी बिल में है — बिल बना पर entries नहीं बँधीं। SQL से जाँचें।'
+      : ('⚠️ entries नहीं बँधीं: ' + err.message));
+    return;
+  }
+
+  billSaved = true;
+  btn.textContent = '✅ सहेजा जा चुका';
+  const mk = document.getElementById('savedMark');
+  mk.className = 'saved-mark on';
+  mk.textContent = '🔒 बिल ' + billNo + ' सहेज दिया — ' + rows.length +
+                   ' entries अब बदली नहीं जा सकतीं।';
+  say('ok', '✅ बिल सहेज दिया गया।');
+  loadBills();
+}
+
+// ── सहेजे हुए बिल ────────────────────────────────────────────────
+let billRows = [];
+
+async function loadBills() {
+  const cnt = document.getElementById('billCount');
+  cnt.textContent = 'पढ़ रहे हैं...';
+  try {
+    billRows = await sbFetch('v_bills?select=id,bill_no,group_name,period_from,period_to,' +
+      'issue_date,entries,final_amount,created_by_name,cancelled,cancelled_by_name,cancel_reason');
+  } catch (err) { cnt.textContent = '⚠️ ' + err.message; return; }
+  const live = billRows.filter(function (b) { return !b.cancelled; }).length;
+  cnt.textContent = billRows.length + ' बिल — ' + live + ' चालू, ' +
+                    (billRows.length - live) + ' रद्द';
+  const tb = document.getElementById('billBody');
+  if (!billRows.length) {
+    tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#aaa;padding:18px;">अभी कोई बिल सहेजा नहीं गया</td></tr>';
+    return;
+  }
+  tb.innerHTML = billRows.map(function (b, i) {
+    return '<tr' + (b.cancelled ? ' style="opacity:.6"' : '') + '>' +
+      '<td><strong>' + b.bill_no + '</strong></td>' +
+      '<td>' + String(b.group_name || '—').substring(0, 24) + '</td>' +
+      '<td>' + ((b.period_from && b.period_to) ? (dmy(b.period_from) + ' – ' + dmy(b.period_to)) : 'पूरा समय') + '</td>' +
+      '<td>' + dmy(b.issue_date) + '</td>' +
+      '<td class="num">' + inr(b.entries) + '</td>' +
+      '<td class="num">' + rs(b.final_amount) + '</td>' +
+      '<td>' + (b.created_by_name || '—') + '</td>' +
+      '<td>' + (b.cancelled
+        ? '<span title="' + (b.cancel_reason || '') + '" style="color:#a3241a;font-weight:700">रद्द — ' +
+          (b.cancelled_by_name || '—') + '</span>'
+        : '<button onclick="cancelBill(' + i + ')" style="padding:4px 11px;background:#b3372c;' +
+          'color:#fff;border:none;border-radius:6px;font-size:.74rem;font-weight:700;cursor:pointer;">रद्द करें</button>') +
+      '</td></tr>';
+  }).join('');
+}
+
+// बिल मिटता नहीं — निशान लगता है, entries खुल जाती हैं
+async function cancelBill(i) {
+  const b = billRows[i];
+  if (!b || b.cancelled) return;
+  const reason = prompt('बिल ' + b.bill_no + ' रद्द करने का कारण लिखें —\n' +
+    'इसकी ' + b.entries + ' entries दोबारा बदली जा सकेंगी. यह हमेशा दर्ज रहेगा:');
+  if (reason === null) return;
+  if (!reason.trim()) { alert('कारण लिखना ज़रूरी है।'); return; }
+  try {
+    const tok = await authToken();
+    const res = await fetch(SB_URL + '/rest/v1/bills?id=eq.' + b.id, {
+      method: 'PATCH',
+      headers: Object.assign({}, SB_HEAD, { Authorization: 'Bearer ' + tok,
+        'Content-Type': 'application/json', 'Content-Profile': 'gp', Prefer: 'return=minimal' }),
+      body: JSON.stringify({
+        cancelled: true, cancelled_at: new Date().toISOString(),
+        cancelled_by: session.user.id, cancel_reason: reason.trim()
+      })
+    });
+    if (!res.ok) {
+      let m = res.status + ' ' + res.statusText;
+      try { const e = await res.json(); if (e.message) m = e.message; } catch (x) {}
+      throw new Error(m);
+    }
+  } catch (err) { say('err', 'रद्द नहीं हुआ: ' + err.message); return; }
+  say('ok', '✅ बिल ' + b.bill_no + ' रद्द — उसकी entries अब बदली जा सकती हैं।');
+  await loadBills();
 }
 
 async function exportXlsx() {
@@ -1149,6 +1343,7 @@ async function connectDb() {
   setRange('prevmonth');
   await loadGroups();
   await loadProcesses();
+  loadBills();
 }
 
 window.addEventListener('load', async function () {

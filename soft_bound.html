@@ -374,6 +374,7 @@ tr:hover td { background: #eaf5e9; cursor: pointer; }
   <button class="nv on" style="border-bottom-color:#6aaa3a"><span class="dot" style="background:#6aaa3a"></span>Soft Bound</button>
   <a href="laghu_ati_laghu.html"><button class="nv"><span class="dot" style="background:#b07edd"></span>Laghu &amp; Ati Laghu</button></a>
   <a href="add_book.html"><button class="nv"><span class="dot" style="background:#d9a441"></span>नई किताब</button></a>
+  <a href="bulk_import.html"><button class="nv"><span class="dot" style="background:#7fb3d5"></span>Bulk Import</button></a>
 </div>
 <div class="container">
 
@@ -1034,7 +1035,7 @@ async function fetchBook(code) {
 let CONTRACTORS = [];
 async function loadContractors() {
   try {
-    const rows = await sbFetch('contractors?select=code,group_name&order=group_name,code');
+    const rows = await sbFetch('contractors?select=code,group_name&active=is.true&order=group_name,code');
     const byGroup = {};
     (rows || []).forEach(function (r) {
       const g = r.group_name || 'अन्य';
