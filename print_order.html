@@ -706,7 +706,7 @@ async function loadBookAndHistory(code) {
       sbFetch('books?code=eq.' + encodeURIComponent(code) +
               '&select=code,name,juje,size,page_type&limit=1'),
       sbFetch('print_order?book_code=eq.' + encodeURIComponent(code) +
-              '&select=id,order_date,bound_type,current_edition,' +
+              '&cancelled=is.false&select=id,order_date,bound_type,current_edition,' +
               'current_edition_quantity,current_edition_price&order=id')
     ]);
     if (seq !== inflight) return;                       // नया code टाइप हो गया
@@ -998,6 +998,8 @@ async function cancelRow(i) {
     return;
   }
   setSyncStatus('synced', 'S.N. ' + r.id + ' रद्द हो गई — हिसाब में अब नहीं गिनी जाएगी');
+  // form में यही book खुली हो तो उसका history भी दोबारा पढ़ें
+  if (document.getElementById('bookCode').value.trim() === String(r.code)) onCodeInput();
   await loadToday();
 }
 
