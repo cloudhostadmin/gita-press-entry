@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bulk Import — Gita Press</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f0f4f8; min-height: 100vh; }
+
+.header {
+  background: linear-gradient(135deg, #1f6f4a, #2f9d69);
+  color: white; padding: 18px 24px;
+  display: flex; align-items: center; gap: 14px;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.2);
+}
+.header h1 { font-size: 1.3rem; font-weight: 700; }
+.header p  { font-size: 0.82rem; opacity: 0.85; margin-top: 3px; }
+
+.container { max-width: 780px; margin: 24px auto; padding: 0 16px 60px; }
+
+.card {
+  background: white; border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  overflow: hidden; margin-bottom: 20px;
+}
+
+#entrySection { position: relative; }
+#entrySection.locked .card { opacity: 0.4; pointer-events: none; filter: grayscale(40%); }
+.lock-overlay { display: none; }
+#entrySection.locked .lock-overlay {
+  display: flex; align-items: center; justify-content: center;
+  position: absolute; top: 0; left: 0; right: 0; height: 100%;
+  z-index: 5; text-align: center; padding: 20px;
+  font-size: 0.95rem; font-weight: 700; color: #843c0c;
+  background: rgba(255,243,224,0.92);
+  border: 2px dashed #e0a458; border-radius: 12px;
+}
+
+.section-title {
+  background: #843c0c; color: white;
+  padding: 10px 18px; font-size: 0.85rem;
+  font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;
+}
+.section-title.blue   { background: #1F4E79; }
+.section-title.orange { background: #843c0c; }
+
+.form-body { padding: 16px 18px; }
+
+.field-row {
+  display: grid; grid-template-columns: 170px 1fr;
+  gap: 8px 12px; align-items: center; margin-bottom: 13px;
+}
+.field-row:last-child { margin-bottom: 0; }
+
+label {
+  font-size: 0.87rem; color: #1F4E79;
+  font-weight: 600; text-align: right; padding-right: 4px;
+}
+label .req { color: #c00; margin-left: 2px; }
+
+input[type=text], input[type=number], input[type=date], select {
+  width: 100%; padding: 8px 11px;
+  border: 2px solid #d0dce8; border-radius: 7px;
+  font-size: 0.93rem; font-family: Arial;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  background: #fafdff;
+}
+input:focus, select:focus {
+  outline: none; border-color: #843c0c;
+  box-shadow: 0 0 0 3px rgba(132,60,12,0.15); background: white;
+}
+.auto-field {
+  background: #e8f4fd !important; color: #1a3a5c;
+  border-color: #b0cfe8 !important; font-style: italic;
+}
+.book-code-input {
+  font-size: 1.05rem; font-weight: 700; border-color: #843c0c !important;
+}
+
+/* Segmented controls */
+.seg-wrap {
+  background: #eef2f7; border-radius: 8px;
+  padding: 3px; display: inline-flex; gap: 3px; width: 100%;
+}
+.seg-wrap input[type=radio] { display: none; }
+.seg-wrap label {
+  flex: 1; text-align: center;
+  padding: 7px 6px; border-radius: 6px;
+  font-size: 0.82rem; font-weight: 600;
+  color: #6b82a0; cursor: pointer;
+  transition: all 0.18s; margin: 0; user-select: none;
+}
+.seg-wrap label:hover { color: #1F4E79; background: rgba(255,255,255,0.6); }
+.seg-wrap input[type=radio]:checked + label {
+  background: white; box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+  color: #843c0c; font-weight: 700;
+}
+
+optgroup { font-weight: 700; color: #1F4E79; }
+
+.status-bar {
+  padding: 10px 18px; font-size: 0.87rem; font-weight: 600;
+  min-height: 40px; display: flex; align-items: center; gap: 8px;
+  border-top: 1px solid #e8eff6;
+}
+.status-found    { background: #e8f5e9; color: #1b5e20; }
+.status-notfound { background: #fff3e0; color: #bf360c; }
+.status-saved    { background: #e3f2fd; color: #0d47a1; }
+.status-empty    { background: #f5f5f5; color: #999; }
+
+.btn-row {
+  display: flex; gap: 10px; padding: 16px 18px;
+  border-top: 1px solid #e8eff6; flex-wrap: wrap;
+}
+button {
+  padding: 10px 22px; border: none; border-radius: 8px;
+  font-size: 0.93rem; font-weight: 700; cursor: pointer;
+  transition: all 0.2s; display: flex; align-items: center; gap: 6px;
+}
+.btn-save   { background: #843c0c; color: white; }
+.btn-save:hover   { background: #6a2e08; transform: translateY(-1px); }
+.btn-clear  { background: #f5f5f5; color: #333; border: 1.5px solid #ddd; }
+.btn-clear:hover  { background: #e8e8e8; }
+.btn-export { background: #1F4E79; color: white; }
+.btn-export:hover { background: #163a5a; }
+
+.record-count {
+  padding: 8px 18px; background: #f0f4f8;
+  font-size: 0.82rem; color: #555;
+  border-bottom: 1px solid #e0e8f0;
+}
+table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+th {
+  background: #843c0c; color: white; padding: 8px 10px;
+  text-align: left; font-weight: 600; font-size: 0.78rem; white-space: nowrap;
+}
+td {
+  padding: 7px 10px; border-bottom: 1px solid #eef2f6; color: #333;
+  max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+tr:nth-child(even) td { background: #fdf5f0; }
+tr:hover td { background: #fde8d8; cursor: pointer; }
+
+@media (max-width: 520px) {
+  .field-row { grid-template-columns: 1fr; }
+  label { text-align: left; }
+  .btn-row { flex-direction: column; }
+  button { width: 100%; justify-content: center; }
+}
+
+/* ── नेविगेशन — एक ही पंक्ति, रंग की पहचान छोटे बिंदु से ── */
+.topnav { background:#16293d; border-bottom:1px solid #24405c;
+  display:flex; align-items:stretch; overflow-x:auto;
+  scrollbar-width:thin; scrollbar-color:#3a5570 transparent; }
+.topnav::-webkit-scrollbar { height:4px; }
+.topnav::-webkit-scrollbar-thumb { background:#3a5570; border-radius:4px; }
+.topnav a { text-decoration:none; flex:none; }
+.topnav .nv { display:flex; align-items:center; gap:8px; padding:12px 16px;
+  font-size:.83rem; font-weight:600; color:#9db4cc; white-space:nowrap;
+  border:none; background:none; cursor:pointer; font-family:Arial;
+  border-bottom:2px solid transparent; transition:color .15s, background .15s; }
+.topnav .nv:hover { color:#e8f0f7; background:#1d3752; }
+.topnav .dot { width:7px; height:7px; border-radius:50%; flex:none; }
+.topnav .nv.on { color:#fff; background:#1f3752; cursor:default; }
+
+/* ── शीर्ष पट्टी — gradient हटाकर सपाट, login उसी पंक्ति में ── */
+.header { background:#0f2033; border-bottom:1px solid #24405c;
+  padding:14px 24px; gap:14px; box-shadow:none; align-items:center; }
+.header > div:first-child { font-size:1.5rem !important; opacity:.9; }
+.header h1 { font-size:1.12rem; font-weight:700; letter-spacing:.2px; }
+.header p { font-size:.78rem; opacity:.62; margin-top:1px; }
+.header .who { margin-left:auto; display:none; align-items:center; gap:9px; }
+.header .who.on { display:flex; }
+.header .who .nm { font-size:.82rem; font-weight:700; color:#cfe0ee;
+  background:#182f47; padding:6px 13px; border-radius:7px; border:1px solid #2c4a6b; }
+.header .who button { padding:6px 13px; background:transparent; color:#9db4cc;
+  border:1px solid #2c4a6b; border-radius:7px; font-size:.76rem; font-weight:600;
+  cursor:pointer; display:inline-flex; width:auto; transition:all .15s; }
+.header .who button:hover { background:#182f47; color:#e8f0f7; border-color:#3f6287; }
+</style>
+<style>
+.drop { border:2px dashed #b8cde0; border-radius:12px; padding:32px 20px; text-align:center;
+  background:#f8fbfd; cursor:pointer; transition:all .15s; }
+.drop:hover, .drop.over { border-color:#1f6f4a; background:#f2faf6; }
+.drop .big { font-size:2.2rem; opacity:.55; }
+.drop .t { font-size:.95rem; font-weight:700; color:#2d4a68; margin-top:8px; }
+.drop .s { font-size:.8rem; color:#7a8a99; margin-top:4px; }
+#fileIn { display:none; }
+.steps { display:flex; gap:0; margin:0 0 18px; flex-wrap:wrap; }
+.steps .st { display:flex; align-items:center; gap:8px; padding:9px 16px; font-size:.82rem;
+  font-weight:700; color:#9aabbd; border-bottom:2px solid #e4eaf0; }
+.steps .st.on { color:#1f6f4a; border-bottom-color:#1f6f4a; }
+.steps .st.done { color:#4a8f6d; border-bottom-color:#9ed4bb; }
+.steps .n { width:21px; height:21px; border-radius:50%; background:#eef2f6; color:#8798a8;
+  display:flex; align-items:center; justify-content:center; font-size:.72rem; }
+.steps .st.on .n { background:#1f6f4a; color:#fff; }
+.steps .st.done .n { background:#9ed4bb; color:#17563a; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+  gap:10px; padding:0 18px 16px; }
+.kpi { border-radius:9px; padding:12px 14px; border:2px solid; }
+.kpi .n { font-size:1.5rem; font-weight:800; line-height:1.1; }
+.kpi .l { font-size:.72rem; font-weight:700; margin-top:3px; text-transform:uppercase; }
+.k-tot { background:#eef4f9; border-color:#c3d5e4; color:#2d4a68; }
+.k-ok  { background:#e8f5e9; border-color:#a5d6a7; color:#1b5e20; }
+.k-err { background:#fdecea; border-color:#f5b8b0; color:#a3241a; }
+.status2 { margin:0 18px 16px; padding:11px 14px; border-radius:8px; font-size:.86rem;
+  font-weight:600; display:none; }
+.s-info { background:#e3f2fd; color:#0d47a1; }
+.s-ok   { background:#e8f5e9; color:#1b5e20; }
+.s-err  { background:#fff3e0; color:#bf360c; }
+.tbl-wrap { max-height:520px; overflow:auto; }
+th.num, td.num { text-align:right; font-variant-numeric:tabular-nums; }
+thead th { position:sticky; top:0; z-index:2; background:#44617f; color:#fff;
+  font-size:.73rem; padding:8px; white-space:nowrap; }
+tr.bad td { background:#fdf2f0 !important; }
+tr.bad td.why { color:#a3241a; font-weight:600; font-size:.76rem; white-space:normal;
+  max-width:320px; }
+td { font-size:.79rem; padding:6px 8px; }
+.btn-row2 { display:flex; gap:10px; flex-wrap:wrap; padding:16px 18px;
+  border-top:1px solid #eef2f6; }
+.btn-row2 button { display:inline-flex; width:auto; align-items:center; gap:7px;
+  padding:10px 20px; border-radius:9px; font-size:.9rem; font-weight:700;
+  border:none; cursor:pointer; }
+.b-go { background:#1f6f4a; color:#fff; }
+.b-go:hover { background:#17563a; }
+.b-go:disabled { background:#c3d5e4; cursor:not-allowed; }
+.b-x { background:#f5f5f5; color:#333; border:1.5px solid #ddd; }
+.prog { height:8px; background:#eef2f6; border-radius:10px; overflow:hidden; margin:0 18px 16px; display:none; }
+.prog .bar { height:100%; background:#1f6f4a; width:0; transition:width .2s; }
+</style>
+</head>
+<body>
+<!-- ── LOGIN GATE ─────────────────────────────────────────────── -->
+<div id="authGate" style="position:fixed;inset:0;z-index:9999;background:#12253a;
+     display:none;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);
+              width:100%;max-width:380px;overflow:hidden;">
+    <div style="background:linear-gradient(135deg,#1f6f4a,#2f9d69);color:#fff;padding:18px 22px;">
+      <div style="font-size:1.15rem;font-weight:700;">गीता प्रेस — Login</div>
+      <div style="font-size:.8rem;opacity:.85;margin-top:2px;">अपना खाता इस्तेमाल करें</div>
+    </div>
+    <div style="padding:20px 22px;">
+      <label style="display:block;font-size:.8rem;font-weight:700;color:#1f6f4a;
+                    text-align:left;margin-bottom:4px;">Email</label>
+      <input type="email" id="authEmail" autocomplete="username"
+             style="width:100%;padding:9px 11px;border:2px solid #d0dce8;border-radius:7px;
+                    font-size:.95rem;margin-bottom:12px;">
+      <label style="display:block;font-size:.8rem;font-weight:700;color:#1f6f4a;
+                    text-align:left;margin-bottom:4px;">Password</label>
+      <input type="password" id="authPass" autocomplete="current-password"
+             style="width:100%;padding:9px 11px;border:2px solid #d0dce8;border-radius:7px;
+                    font-size:.95rem;margin-bottom:16px;">
+      <button id="authBtn" style="width:100%;justify-content:center;padding:11px;
+              background:#1f6f4a;color:#fff;border:none;border-radius:8px;
+              font-size:.95rem;font-weight:700;cursor:pointer;">Login</button>
+      <div id="authMsg" style="display:none;margin-top:12px;padding:9px 11px;border-radius:7px;
+           font-size:.83rem;font-weight:600;background:#fff3e0;color:#bf360c;"></div>
+      <div style="margin-top:14px;font-size:.76rem;color:#7a8a99;line-height:1.6;">
+        खाता न हो तो व्यवस्थापक से कहें — Supabase → Authentication → Users में बनता है।
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ── PASSWORD बदलें ─────────────────────────────────────────── -->
+<div id="pwdBox" style="position:fixed;inset:0;z-index:9998;background:rgba(18,37,58,.72);
+     display:none;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);
+              width:100%;max-width:380px;overflow:hidden;">
+    <div style="background:#3a5570;color:#fff;padding:16px 22px;">
+      <div style="font-size:1.05rem;font-weight:700;">Password बदलें</div>
+      <div style="font-size:.78rem;opacity:.85;margin-top:2px;" id="pwdWho"></div>
+    </div>
+    <div style="padding:20px 22px;">
+      <label style="display:block;font-size:.8rem;font-weight:700;color:#3a5570;
+                    text-align:left;margin-bottom:4px;">नया Password</label>
+      <input type="password" id="pwdNew" autocomplete="new-password"
+             style="width:100%;padding:9px 11px;border:2px solid #d0dce8;border-radius:7px;
+                    font-size:.95rem;margin-bottom:12px;">
+      <label style="display:block;font-size:.8rem;font-weight:700;color:#3a5570;
+                    text-align:left;margin-bottom:4px;">दोबारा लिखें</label>
+      <input type="password" id="pwdNew2" autocomplete="new-password"
+             style="width:100%;padding:9px 11px;border:2px solid #d0dce8;border-radius:7px;
+                    font-size:.95rem;margin-bottom:16px;">
+      <div style="display:flex;gap:9px;">
+        <button id="pwdSave" style="flex:1;justify-content:center;padding:10px;background:#1f6f4a;
+                color:#fff;border:none;border-radius:8px;font-size:.9rem;font-weight:700;cursor:pointer;">बदलें</button>
+        <button onclick="pwdHide()" style="padding:10px 16px;background:#f0f0f0;color:#333;
+                border:1.5px solid #ddd;border-radius:8px;font-size:.9rem;font-weight:700;cursor:pointer;">रहने दें</button>
+      </div>
+      <div id="pwdMsg" style="display:none;margin-top:12px;padding:9px 11px;border-radius:7px;
+           font-size:.83rem;font-weight:600;"></div>
+      <div style="margin-top:14px;font-size:.76rem;color:#7a8a99;line-height:1.6;">
+        Password भूल जाएँ तो खुद रीसेट नहीं हो सकता — व्यवस्थापक Supabase से नया देगा।
+      </div>
+    </div>
+  </div>
+</div>
+<div class="header">
+  <div style="font-size:2rem">📥</div>
+  <div>
+    <h1>Bulk Import — Print Order</h1>
+    <p>Excel या CSV से एक साथ कई print order दर्ज करें</p>
+  </div>
+  <div class="who">
+    <input type="text" class="nm" id="opName" placeholder="अपना नाम लिखें" autocomplete="off"
+         style="padding:5px 11px;border:2px solid #4a6c8c;border-radius:6px;font-size:0.82rem;
+                font-weight:600;background:#f7fbfe;color:#1a3a5c;width:200px;">
+    <span id="opWarn" style="color:#ffcf8f;font-size:0.76rem;font-weight:600;display:none;">
+    ⚠️ नाम भरे बिना entry दर्ज नहीं होगी</span>
+    <button id="pwdBtn" onclick="pwdShow()" style="display:none;margin-left:auto;padding:5px 12px;
+          background:#2c4360;color:#dce7f0;border:1.5px solid #4a6c8c;border-radius:6px;
+          font-size:0.76rem;font-weight:700;cursor:pointer;">Password</button>
+    <button id="authOut" onclick="authSignOut()" style="display:none;padding:5px 12px;
+          background:#3a5570;color:#dce7f0;border:1.5px solid #56728d;border-radius:6px;
+          font-size:0.76rem;font-weight:700;cursor:pointer;">Logout</button>
+  </div>
+
+</div>
+<div class="topnav">
+  <a href="index.html"><button class="nv"><span class="dot" style="background:#4dbf90"></span>Dashboard</button></a>
+  <a href="report.html"><button class="nv"><span class="dot" style="background:#d49a3f"></span>रिपोर्ट</button></a>
+  <a href="bill.html"><button class="nv"><span class="dot" style="background:#c06a83"></span>बिल</button></a>
+  <a href="reconcile.html"><button class="nv"><span class="dot" style="background:#8785d6"></span>Reconcile</button></a>
+  <a href="print_order.html"><button class="nv"><span class="dot" style="background:#c470a0"></span>Print Order</button></a>
+  <a href="stm.html"><button class="nv"><span class="dot" style="background:#e07a3a"></span>STM Entry</button></a>
+  <a href="process_entry.html"><button class="nv"><span class="dot" style="background:#3fb99a"></span>Process Entry</button></a>
+  <a href="main_entry.html"><button class="nv"><span class="dot" style="background:#4a90c4"></span>Main Entry</button></a>
+  <a href="soft_bound.html"><button class="nv"><span class="dot" style="background:#6aaa3a"></span>Soft Bound</button></a>
+  <a href="laghu_ati_laghu.html"><button class="nv"><span class="dot" style="background:#b07edd"></span>Laghu &amp; Ati Laghu</button></a>
+  <a href="add_book.html"><button class="nv"><span class="dot" style="background:#d9a441"></span>नई किताब</button></a>
+  <button class="nv on" style="border-bottom-color:#7fb3d5"><span class="dot" style="background:#7fb3d5"></span>Bulk Import</button>
+</div>
+<div id="syncStatus" style="display:none;font-size:.85rem;font-weight:600;padding:10px 18px;margin:12px 16px 0;border-radius:8px;"></div>
+
+<div class="container" style="max-width:1180px;">
+
+  <div class="steps">
+    <div class="st on"   id="st1"><span class="n">1</span> File चुनें</div>
+    <div class="st"      id="st2"><span class="n">2</span> जाँच</div>
+    <div class="st"      id="st3"><span class="n">3</span> Import</div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">📥 File चुनें</div>
+    <div class="form-body">
+      <label class="drop" id="drop" for="fileIn">
+        <div class="big">📄</div>
+        <div class="t">यहाँ file छोड़ें, या click करें</div>
+        <div class="s">.xlsx या .csv — print_order_bulk_template के ढाँचे में</div>
+      </label>
+      <input type="file" id="fileIn" accept=".xlsx,.csv" onchange="onFile(event)">
+      <div class="note" style="margin-top:12px">
+        Template के 12 columns ज़रूरी हैं. <code>name</code>, <code>size</code>, <code>juje</code>
+        किताब से अपने आप जुड़ेंगे — उन्हें file में न रखें.
+      </div>
+    </div>
+    <div class="status2" id="status"></div>
+    <div class="kpis" id="kpis" style="display:none;">
+      <div class="kpi k-tot"><div class="n" id="kTot">0</div><div class="l">कुल पंक्तियाँ</div></div>
+      <div class="kpi k-ok"><div class="n" id="kOk">0</div><div class="l">ठीक</div></div>
+      <div class="kpi k-err"><div class="n" id="kErr">0</div><div class="l">गड़बड़</div></div>
+    </div>
+    <div class="prog" id="prog"><div class="bar" id="bar"></div></div>
+    <div class="btn-row2">
+      <button class="b-go" id="goBtn" onclick="doImport()" disabled>⬆️ Import करें</button>
+      <button class="b-x" onclick="resetAll()">🗑️ साफ़ करें</button>
+    </div>
+  </div>
+
+  <div class="card" id="prevCard" style="display:none;">
+    <div class="section-title">📋 जाँच का नतीजा</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>पं.</th><th>Date</th><th>Bound</th><th>Machine</th><th>Code</th><th>Name</th>
+          <th>Edition</th><th class="num">Qty</th><th class="num">Price</th><th>गड़बड़</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const SB_URL = 'https://agntdlbaspqjwaiyoxnp.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFnbnRkbGJhc3BxandhaXlveG5wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyMTY1OTAsImV4cCI6MjEwMDc5MjU5MH0.MDNjTUAQ5weRLDSVxG_84W8TOMSuEq_6tsfJjxl07hw';
+const SB_HEAD = { apikey: SB_KEY, 'Accept-Profile': 'gp', 'Content-Profile': 'gp' };
+
+// ── AUTH ─────────────────────────────────────────────────────────
+// Supabase Auth सीधे REST से — कोई बाहरी library नहीं, तो offline/CDN
+// की कोई निर्भरता नहीं। Token localStorage में रहता है और ज़रूरत पड़ने
+// पर अपने आप refresh हो जाता है।
+const AUTH_KEY = 'gp_session';
+let session = null;   // { access_token, refresh_token, expires_at, user }
+
+function authLoad() {
+  try { session = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); }
+  catch (e) { session = null; }
+}
+function authSave(s) {
+  session = s;
+  try {
+    if (s) localStorage.setItem(AUTH_KEY, JSON.stringify(s));
+    else localStorage.removeItem(AUTH_KEY);
+  } catch (e) {}
+}
+function authName() {
+  if (!session || !session.user) return '';
+  const m = session.user.user_metadata || {};
+  return (m.full_name && String(m.full_name).trim())
+      || String(session.user.email || '').split('@')[0];
+}
+
+async function authSignIn(email, password) {
+  const res = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email, password: password })
+  });
+  const d = await res.json();
+  if (!res.ok) throw new Error(d.error_description || d.msg || d.message || 'Login नहीं हुआ');
+  authSave({ access_token: d.access_token, refresh_token: d.refresh_token,
+             expires_at: Date.now() + (d.expires_in || 3600) * 1000, user: d.user });
+}
+
+async function authRefresh() {
+  if (!session || !session.refresh_token) return false;
+  const res = await fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', {
+    method: 'POST',
+    headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: session.refresh_token })
+  });
+  if (!res.ok) { authSave(null); return false; }
+  const d = await res.json();
+  authSave({ access_token: d.access_token, refresh_token: d.refresh_token,
+             expires_at: Date.now() + (d.expires_in || 3600) * 1000,
+             user: d.user || session.user });
+  return true;
+}
+
+// एक मिनट से कम बचा हो तो पहले ही refresh कर लो
+async function authToken() {
+  if (!session) return null;
+  if (session.expires_at && Date.now() > session.expires_at - 60000) {
+    if (!(await authRefresh())) return null;
+  }
+  return session.access_token;
+}
+
+function authShowGate(msg) {
+  const g = document.getElementById('authGate');
+  g.style.display = 'flex';
+  if (msg) {
+    const m = document.getElementById('authMsg');
+    m.style.display = 'block'; m.textContent = msg;
+  }
+  const e = document.getElementById('authEmail');
+  if (e) e.focus();
+}
+function authHideGate() { document.getElementById('authGate').style.display = 'none'; }
+
+function pwdWire() {
+  const s = document.getElementById('pwdSave');
+  if (s) s.addEventListener('click', pwdChange);
+  ['pwdNew','pwdNew2'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') pwdChange(); });
+  });
+}
+
+function authWireGate() {
+  const btn = document.getElementById('authBtn');
+  const msg = document.getElementById('authMsg');
+  async function attempt() {
+    const email = document.getElementById('authEmail').value.trim();
+    const pass  = document.getElementById('authPass').value;
+    if (!email || !pass) { msg.style.display = 'block'; msg.textContent = 'Email और Password दोनों भरें।'; return; }
+    btn.disabled = true; btn.textContent = 'Login हो रहा है...';
+    msg.style.display = 'none';
+    try {
+      await authSignIn(email, pass);
+      document.getElementById('authPass').value = '';
+      authHideGate();
+      authPaintUser();
+      await connectDb();
+    } catch (err) {
+      msg.style.display = 'block'; msg.textContent = '⚠️ ' + err.message;
+    } finally {
+      btn.disabled = false; btn.textContent = 'Login';
+    }
+  }
+  btn.addEventListener('click', attempt);
+  ['authEmail','authPass'].forEach(function (id) {
+    document.getElementById(id).addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') attempt();
+    });
+  });
+}
+
+
+// ── PASSWORD बदलना ───────────────────────────────────────────────
+// भूला हुआ password यहाँ से नहीं बन सकता: recover email भेजता है, और
+// gitapress.org वाले पते असली inbox नहीं हैं। वो व्यवस्थापक ही
+// Supabase → Authentication → Users से देगा.
+function pwdShow() {
+  if (!session) { authShowGate('पहले login करें।'); return; }
+  document.getElementById('pwdWho').textContent = session.user ? session.user.email : '';
+  document.getElementById('pwdNew').value = '';
+  document.getElementById('pwdNew2').value = '';
+  document.getElementById('pwdMsg').style.display = 'none';
+  document.getElementById('pwdBox').style.display = 'flex';
+  document.getElementById('pwdNew').focus();
+}
+function pwdHide() { document.getElementById('pwdBox').style.display = 'none'; }
+
+function pwdSay(text, ok) {
+  const m = document.getElementById('pwdMsg');
+  m.style.display = 'block';
+  m.textContent = text;
+  m.style.background = ok ? '#e8f5e9' : '#fff3e0';
+  m.style.color      = ok ? '#1b5e20' : '#bf360c';
+}
+
+async function pwdChange() {
+  const a = document.getElementById('pwdNew').value;
+  const b = document.getElementById('pwdNew2').value;
+  if (a.length < 6) { pwdSay('Password कम से कम 6 अक्षर का हो।', false); return; }
+  if (a !== b)      { pwdSay('दोनों Password एक जैसे नहीं हैं।', false); return; }
+  const tok = await authToken();
+  if (!tok) { pwdHide(); authShowGate('Session खत्म हो गया — दोबारा login करें।'); return; }
+  const btn = document.getElementById('pwdSave');
+  btn.disabled = true; btn.textContent = 'बदल रहे हैं...';
+  try {
+    const res = await fetch(SB_URL + '/auth/v1/user', {
+      method: 'PUT',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: a })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error_description || d.msg || d.message || 'नहीं बदला');
+    pwdSay('✅ Password बदल गया — अगली बार इसी से login करें।', true);
+    setTimeout(pwdHide, 1800);
+  } catch (err) {
+    pwdSay('⚠️ ' + err.message, false);
+  } finally {
+    btn.disabled = false; btn.textContent = 'बदलें';
+  }
+}
+
+function authSignOut() {
+  if (session && session.access_token) {
+    fetch(SB_URL + '/auth/v1/logout', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + session.access_token }
+    }).catch(function () {});
+  }
+  authSave(null);
+  // Logout के बाद Dashboard पर — वही site का मुख्य page है
+  location.href = 'index.html';
+}
+
+// नाम अब टाइप नहीं होता — जिस खाते से login है वही दिखता है
+function authPaintUser() {
+  const el = document.getElementById('opName');
+  if (el) {
+    el.value = authName();
+    el.readOnly = true;
+    el.style.background = '#eaf3ee';
+    el.style.cursor = 'default';
+    el.title = session && session.user ? session.user.email : '';
+  }
+  const w = document.getElementById('opWarn');
+  if (w) w.style.display = 'none';
+  const who = document.querySelector('.header .who');
+  if (who) who.classList.add('on');
+  const out = document.getElementById('authOut');
+  if (out) out.style.display = 'inline-block';
+  const pb = document.getElementById('pwdBtn');
+  if (pb) pb.style.display = 'inline-block';
+}
+function operatorName() { return authName(); }
+function requireOperator() {
+  if (session && authName()) return true;
+  authShowGate('पहले login करें।');
+  return false;
+}
+
+async function sbFetch(path, opts) {
+  const o = opts || {};
+  const tok = await authToken();
+  if (!tok) { authShowGate('Session खत्म हो गया — दोबारा login करें।'); throw new Error('login चाहिए'); }
+  const res = await fetch(SB_URL + '/rest/v1/' + path, {
+    method: o.method || 'GET',
+    headers: Object.assign({}, SB_HEAD, { Authorization: 'Bearer ' + tok }, o.headers || {}),
+    body: o.body
+  });
+  if (!res.ok) {
+    let msg = res.status + ' ' + res.statusText;
+    try { const e = await res.json(); if (e.message) msg = e.message; if (e.details) msg += ' — ' + e.details; } catch (x) {}
+    throw new Error(msg);
+  }
+  // return=minimal पर insert का जवाब 201 और खाली body होता है — उसे JSON न मानें
+  const body = await res.text();
+  return body ? JSON.parse(body) : null;
+}
+
+function setSyncStatus(state, msg) {
+  const el = document.getElementById('syncStatus');
+  if (!el) return;
+  el.style.display = 'block';
+  if (state === 'loading') { el.textContent = '📡 Connecting...'; el.style.color = '#2e75b6'; el.style.background = '#e3f2fd'; }
+  if (state === 'synced')  { el.textContent = '✅ ' + msg;  el.style.color = '#1b5e20'; el.style.background = '#e8f5e9'; }
+  if (state === 'error')   { el.textContent = '⚠️ ' + msg; el.style.color = '#bf360c'; el.style.background = '#fff3e0'; }
+}
+
+// ── PASSWORD बदलना ───────────────────────────────────────────────
+// भूला हुआ password यहाँ से नहीं बन सकता: recover email भेजता है, और
+// gitapress.org वाले पते असली inbox नहीं हैं। वो व्यवस्थापक ही
+// Supabase → Authentication → Users से देगा.
+function pwdShow() {
+  if (!session) { authShowGate('पहले login करें।'); return; }
+  document.getElementById('pwdWho').textContent = session.user ? session.user.email : '';
+  document.getElementById('pwdNew').value = '';
+  document.getElementById('pwdNew2').value = '';
+  document.getElementById('pwdMsg').style.display = 'none';
+  document.getElementById('pwdBox').style.display = 'flex';
+  document.getElementById('pwdNew').focus();
+}
+function pwdHide() { document.getElementById('pwdBox').style.display = 'none'; }
+
+function pwdSay(text, ok) {
+  const m = document.getElementById('pwdMsg');
+  m.style.display = 'block';
+  m.textContent = text;
+  m.style.background = ok ? '#e8f5e9' : '#fff3e0';
+  m.style.color      = ok ? '#1b5e20' : '#bf360c';
+}
+
+async function pwdChange() {
+  const a = document.getElementById('pwdNew').value;
+  const b = document.getElementById('pwdNew2').value;
+  if (a.length < 6) { pwdSay('Password कम से कम 6 अक्षर का हो।', false); return; }
+  if (a !== b)      { pwdSay('दोनों Password एक जैसे नहीं हैं।', false); return; }
+  const tok = await authToken();
+  if (!tok) { pwdHide(); authShowGate('Session खत्म हो गया — दोबारा login करें।'); return; }
+  const btn = document.getElementById('pwdSave');
+  btn.disabled = true; btn.textContent = 'बदल रहे हैं...';
+  try {
+    const res = await fetch(SB_URL + '/auth/v1/user', {
+      method: 'PUT',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: a })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error_description || d.msg || d.message || 'नहीं बदला');
+    pwdSay('✅ Password बदल गया — अगली बार इसी से login करें।', true);
+    setTimeout(pwdHide, 1800);
+  } catch (err) {
+    pwdSay('⚠️ ' + err.message, false);
+  } finally {
+    btn.disabled = false; btn.textContent = 'बदलें';
+  }
+}
+
+
+function authSignOut() {
+  if (session && session.access_token) {
+    fetch(SB_URL + '/auth/v1/logout', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + session.access_token }
+    }).catch(function () {});
+  }
+  authSave(null);
+  // Logout के बाद Dashboard पर — वही site का मुख्य page है
+  location.href = 'index.html';
+}
+
+// login के बाद यही चलता है
+async function connectDb() {
+  setSyncStatus('synced', 'जुड़ गए — file चुनें।');
+}
+
+const COLS = ['order_date','bound_type','machine_type','book_code','current_edition',
+  'current_edition_quantity','current_edition_price','last_edition','last_edition_quantity',
+  'last_edition_price','total_quantity_printed','entry_date'];
+const BOUND   = ['सजिल्द','अजिल्द'];
+const MACHINE = ['Sheet-Fed','Web-Offset'];
+
+let rows = [];   // { n, raw, err[], payload }
+
+function say(kind, txt) {
+  const el = document.getElementById('status');
+  el.style.display = txt ? 'block' : 'none';
+  el.className = 'status2 ' + (kind === 'ok' ? 's-ok' : kind === 'err' ? 's-err' : 's-info');
+  el.textContent = txt || '';
+}
+function step(n) {
+  ['st1','st2','st3'].forEach(function (id, i) {
+    const el = document.getElementById(id);
+    el.className = 'st' + (i + 1 === n ? ' on' : (i + 1 < n ? ' done' : ''));
+  });
+}
+function inr(v) { return (Number(v) || 0).toLocaleString('en-IN'); }
+
+// तारीख़ — Excel का serial, Date object, dd/mm/yyyy और yyyy-mm-dd सब सँभालो
+function toISO(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (v instanceof Date && !isNaN(v)) {
+    return v.getFullYear() + '-' + String(v.getMonth()+1).padStart(2,'0') +
+           '-' + String(v.getDate()).padStart(2,'0');
+  }
+  const s = String(v).trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  if (m) return m[1] + '-' + m[2].padStart(2,'0') + '-' + m[3].padStart(2,'0');
+  m = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(s);     // dd/mm/yyyy
+  if (m) return m[3] + '-' + m[2].padStart(2,'0') + '-' + m[1].padStart(2,'0');
+  if (/^\d+(\.\d+)?$/.test(s)) {                                  // Excel serial
+    const d = new Date(Math.round((Number(s) - 25569) * 86400000));
+    if (!isNaN(d)) return d.toISOString().slice(0,10);
+  }
+  return undefined;   // पढ़ा नहीं जा सका
+}
+function num(v) {
+  if (v === null || v === undefined || String(v).trim() === '') return null;
+  const n = Number(String(v).replace(/,/g, '').trim());
+  return isNaN(n) ? undefined : n;
+}
+function txt(v) {
+  if (v === null || v === undefined) return null;
+  const s = String(v).trim();
+  return s === '' ? null : s;
+}
+
+// ── file पढ़ना ────────────────────────────────────────────────────
+function onFile(ev) {
+  const f = ev.target.files[0];
+  if (f) readFile(f);
+}
+(function () {
+  const d = document.getElementById('drop');
+  ['dragenter','dragover'].forEach(function (e) {
+    d.addEventListener(e, function (ev) { ev.preventDefault(); d.classList.add('over'); });
+  });
+  ['dragleave','drop'].forEach(function (e) {
+    d.addEventListener(e, function (ev) { ev.preventDefault(); d.classList.remove('over'); });
+  });
+  d.addEventListener('drop', function (ev) {
+    const f = ev.dataTransfer.files[0];
+    if (f) readFile(f);
+  });
+})();
+
+async function readFile(f) {
+  resetAll(true);
+  say('info', '📄 ' + f.name + ' पढ़ रहे हैं...');
+  let table;
+  try {
+    table = /\.csv$/i.test(f.name) ? await readCSV(f) : await readXLSX(f);
+  } catch (err) { say('err', '⚠️ file पढ़ी नहीं गई: ' + err.message); return; }
+  if (!table.length) { say('err', '⚠️ file में कोई पंक्ति नहीं मिली।'); return; }
+  step(2);
+  await validate(table);
+}
+
+function readCSV(f) {
+  return new Promise(function (res, rej) {
+    const r = new FileReader();
+    r.onload = function () {
+      const lines = String(r.result).replace(/\r/g, '').split('\n').filter(function (l) { return l.trim(); });
+      if (!lines.length) return res([]);
+      const split = function (l) {
+        const out = []; let cur = '', q = false;
+        for (let i = 0; i < l.length; i++) {
+          const ch = l[i];
+          if (ch === '"') { if (q && l[i+1] === '"') { cur += '"'; i++; } else q = !q; }
+          else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+          else cur += ch;
+        }
+        out.push(cur); return out;
+      };
+      const hdr = split(lines[0]).map(function (h) { return h.trim(); });
+      res(lines.slice(1).map(function (l) {
+        const p = split(l), o = {};
+        hdr.forEach(function (h, i) { o[h] = p[i] === undefined ? '' : p[i].trim(); });
+        return o;
+      }));
+    };
+    r.onerror = function () { rej(new Error('read error')); };
+    r.readAsText(f, 'UTF-8');
+  });
+}
+
+async function readXLSX(f) {
+  const buf = await f.arrayBuffer();
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf);
+  const ws = wb.getWorksheet('Data') || wb.worksheets[0];
+  const hdr = [];
+  ws.getRow(1).eachCell({ includeEmpty: true }, function (c, i) { hdr[i] = String(c.value || '').trim(); });
+  const out = [];
+  // template की दूसरी पंक्ति संकेत है — उसे छोड़ दो
+  const hintRow = String((ws.getRow(2).getCell(1).value) || '');
+  const start = /ज़रूरी|वैकल्पिक/.test(hintRow) ? 3 : 2;
+  for (let r = start; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r), o = {}; let any = false;
+    hdr.forEach(function (h, i) {
+      if (!h) return;
+      let v = row.getCell(i).value;
+      if (v && typeof v === 'object' && v.result !== undefined) v = v.result;
+      if (v && typeof v === 'object' && v.text !== undefined) v = v.text;
+      o[h] = v === null || v === undefined ? '' : v;
+      if (String(o[h]).trim() !== '') any = true;
+    });
+    if (any) out.push(o);
+  }
+  return out;
+}
+
+// ── जाँच ─────────────────────────────────────────────────────────
+async function validate(table) {
+  const missing = COLS.filter(function (c) { return !(c in table[0]); });
+  if (missing.length) {
+    say('err', '⚠️ इन columns की कमी है: ' + missing.join(', ') + ' — template के ढाँचे में file बनाएँ।');
+    return;
+  }
+  say('info', '🔎 ' + table.length + ' पंक्तियाँ जाँच रहे हैं — किताबें database से मिला रहे हैं...');
+
+  const codes = Array.from(new Set(table.map(function (r) { return txt(r.book_code); })
+                                        .filter(Boolean)));
+  let books = {}, existing = {};
+  try {
+    for (let i = 0; i < codes.length; i += 150) {
+      const part = codes.slice(i, i + 150);
+      const inList = 'in.(' + part.map(function (v) { return '"' + encodeURIComponent(v) + '"'; }).join(',') + ')';
+      const b = await sbFetch('books?code=' + inList + '&select=code,name,size,juje');
+      (b || []).forEach(function (x) { books[x.code] = x; });
+      const p = await sbFetch('print_order?book_code=' + inList +
+                              '&cancelled=is.false&select=book_code,current_edition');
+      (p || []).forEach(function (x) {
+        existing[x.book_code + '|' + edKey(x.current_edition)] = true;
+      });
+    }
+  } catch (err) { say('err', '⚠️ database से जाँच नहीं हो सकी: ' + err.message); return; }
+
+  const seen = {};
+  rows = table.map(function (r, idx) {
+    const e = [], n = idx + 1;
+    const od = toISO(r.order_date);
+    if (od === null)      e.push('order_date खाली');
+    if (od === undefined) e.push('order_date पढ़ी नहीं गई');
+    const ed = toISO(r.entry_date);
+    if (ed === undefined) e.push('entry_date पढ़ी नहीं गई');
+
+    const code = txt(r.book_code);
+    if (!code) e.push('book_code खाली');
+    else if (!books[code]) e.push('book_code ' + code + ' books में नहीं है');
+
+    const cur = txt(r.current_edition);
+    if (!cur) e.push('current_edition खाली');
+
+    const qty = num(r.current_edition_quantity);
+    if (qty === null)      e.push('quantity खाली');
+    if (qty === undefined) e.push('quantity संख्या नहीं');
+    else if (qty !== null && qty <= 0) e.push('quantity शून्य से ज़्यादा हो');
+
+    const pr = num(r.current_edition_price);
+    if (pr === null)      e.push('price खाली');
+    if (pr === undefined) e.push('price संख्या नहीं');
+
+    const bt = txt(r.bound_type);
+    if (bt && BOUND.indexOf(bt) === -1) e.push('bound_type गलत');
+    const mt = txt(r.machine_type);
+    if (mt && MACHINE.indexOf(mt) === -1) e.push('machine_type गलत');
+
+    const lq = num(r.last_edition_quantity), lp = num(r.last_edition_price),
+          tp = num(r.total_quantity_printed);
+    if (lq === undefined) e.push('last_edition_quantity संख्या नहीं');
+    if (lp === undefined) e.push('last_edition_price संख्या नहीं');
+    if (tp === undefined) e.push('total_quantity_printed संख्या नहीं');
+
+    if (code && cur) {
+      const k = code + '|' + edKey(cur);
+      if (seen[k])     e.push('यही book+edition file में दोबारा है');
+      else if (existing[k]) e.push('यह book+edition पहले से दर्ज है');
+      seen[k] = true;
+    }
+
+    const b = code ? books[code] : null;
+    const payload = e.length ? null : {
+      order_date: od, bound_type: bt, machine_type: mt, book_code: code,
+      name: b ? b.name : null, size: b ? b.size : null,
+      juje: b && b.juje !== null ? String(b.juje) : null,
+      last_edition: txt(r.last_edition),
+      last_edition_quantity: lq, last_edition_price: lp,
+      current_edition: cur, current_edition_quantity: qty, current_edition_price: pr,
+      total_quantity_printed: tp === null ? qty : tp,
+      entered_by: operatorName(), entry_date: ed === null ? od : ed
+    };
+    return { n: n, raw: r, name: b ? b.name : '', err: e, payload: payload };
+  });
+
+  render();
+  const bad = rows.filter(function (r) { return r.err.length; }).length;
+  const ok  = rows.length - bad;
+  document.getElementById('kTot').textContent = inr(rows.length);
+  document.getElementById('kOk').textContent  = inr(ok);
+  document.getElementById('kErr').textContent = inr(bad);
+  document.getElementById('kpis').style.display = 'grid';
+  document.getElementById('goBtn').disabled = (ok === 0);
+  document.getElementById('goBtn').textContent = bad
+    ? ('⬆️ ' + ok + ' ठीक पंक्तियाँ Import करें')
+    : ('⬆️ सभी ' + ok + ' पंक्तियाँ Import करें');
+  say(bad ? 'err' : 'ok',
+      bad ? ('⚠️ ' + bad + ' पंक्तियों में गड़बड़ है — वो छोड़ दी जाएँगी। नीचे कारण देखें।')
+          : ('✅ सभी ' + ok + ' पंक्तियाँ ठीक हैं — Import कर सकते हैं।'));
+}
+
+function edKey(s) {
+  const t = String(s === null || s === undefined ? '' : s).trim();
+  const m = /(\d+)/.exec(t);
+  return m ? m[1] : t.toLowerCase();
+}
+
+function render() {
+  const tb = document.getElementById('tbody');
+  tb.innerHTML = rows.map(function (r) {
+    const d = function (v) { return (v === null || v === undefined || v === '') ? '—' : String(v); };
+    return '<tr class="' + (r.err.length ? 'bad' : '') + '">' +
+      '<td>' + r.n + '</td>' +
+      '<td>' + d(toISO(r.raw.order_date) || r.raw.order_date) + '</td>' +
+      '<td>' + d(r.raw.bound_type) + '</td>' +
+      '<td>' + d(r.raw.machine_type) + '</td>' +
+      '<td><strong>' + d(r.raw.book_code) + '</strong></td>' +
+      '<td>' + (r.name ? r.name.substring(0, 26) : '—') + '</td>' +
+      '<td>' + d(r.raw.current_edition) + '</td>' +
+      '<td class="num">' + d(r.raw.current_edition_quantity) + '</td>' +
+      '<td class="num">' + d(r.raw.current_edition_price) + '</td>' +
+      '<td class="why">' + (r.err.length ? r.err.join(' · ') : '✓') + '</td></tr>';
+  }).join('');
+  document.getElementById('prevCard').style.display = 'block';
+}
+
+// ── import ───────────────────────────────────────────────────────
+// user_id database खुद auth.uid() से भरता है — यही frontend import का
+// फ़ायदा है, SQL Editor से करने पर वो खाली रह जाता है
+async function doImport() {
+  const good = rows.filter(function (r) { return r.payload; });
+  if (!good.length) return;
+  if (!requireOperator()) return;
+  if (!confirm(good.length + ' पंक्तियाँ दर्ज होंगी। यह वापस नहीं होगा — आगे बढ़ें?')) return;
+
+  step(3);
+  document.getElementById('goBtn').disabled = true;
+  document.getElementById('prog').style.display = 'block';
+  const BATCH = 100;
+  let done = 0, failed = [];
+  for (let i = 0; i < good.length; i += BATCH) {
+    const part = good.slice(i, i + BATCH);
+    say('info', '⬆️ ' + (done + 1) + '–' + (done + part.length) + ' दर्ज कर रहे हैं...');
+    try {
+      await sbFetch('print_order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify(part.map(function (r) { return r.payload; }))
+      });
+      done += part.length;
+    } catch (err) {
+      failed.push('पंक्ति ' + part[0].n + '–' + part[part.length-1].n + ': ' + err.message);
+    }
+    document.getElementById('bar').style.width =
+      Math.round((i + part.length) / good.length * 100) + '%';
+  }
+  document.getElementById('prog').style.display = 'none';
+  if (failed.length) {
+    say('err', '⚠️ ' + done + ' दर्ज हुईं, कुछ batch अटके — ' + failed.join(' | '));
+  } else {
+    say('ok', '✅ ' + done + ' पंक्तियाँ दर्ज हो गईं। Print Order page पर जाँच लें।');
+    rows = [];
+    document.getElementById('prevCard').style.display = 'none';
+  }
+}
+
+function resetAll(keepStatus) {
+  rows = [];
+  document.getElementById('fileIn').value = '';
+  document.getElementById('kpis').style.display = 'none';
+  document.getElementById('prevCard').style.display = 'none';
+  document.getElementById('goBtn').disabled = true;
+  document.getElementById('goBtn').textContent = '⬆️ Import करें';
+  document.getElementById('bar').style.width = '0';
+  if (!keepStatus) { say('', ''); step(1); }
+}
+
+window.addEventListener('load', async function () {
+  authLoad(); authWireGate(); pwdWire();
+  if (!session) { authShowGate(); return; }
+  if (!(await authToken())) { authShowGate('Session खत्म हो गया — दोबारा login करें।'); return; }
+  authPaintUser();
+  await connectDb();
+});
+</script>
+</body>
+</html>
