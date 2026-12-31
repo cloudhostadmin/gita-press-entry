@@ -827,7 +827,9 @@ async function sbWrite(path, opts) {
     try { const e = await res.json(); if (e.message) msg = e.message; if (e.details) msg += ' — ' + e.details; } catch (x) {}
     throw new Error(msg);
   }
-  return res.status === 204 ? null : res.json();
+  // return=minimal पर insert का जवाब 201 और खाली body होता है — उसे JSON न मानें
+  const body = await res.text();
+  return body ? JSON.parse(body) : null;
 }
 
 function setSyncStatus(state, msg) {
@@ -1049,7 +1051,7 @@ async function run() {
 
   say('info', '📡 पढ़ रहे हैं...');
   let q = 'v_process_report?select=id,exit_date,contractor,group_name,book_code,name,edition,juje,' +
-          'process,quantity,rate,net_rate,total_amount&order=contractor,exit_date,book_code' +
+          'process,quantity,rate,net_rate,total_amount&order=contractor,exit_date,book_code,id' +
           '&group_name=eq.' + encodeURIComponent(grp);
   q += msQuery();
   if (from) q += '&exit_date=gte.' + from + '&exit_date=lte.' + to;
@@ -1161,16 +1163,15 @@ async function saveBill() {
     return;
   }
 
-  // entries को बिल से बाँधो
+  // entries को बिल से बाँधो — सब एक ही request में, ताकि या तो सब बँधें या
+  // एक भी नहीं. टुकड़ों में भेजने पर बीच में रुकने से बिल अधूरा बँधता था
   const lines = rows.map(function (r) { return { bill_id: bill.id, entry_id: r.id }; });
   try {
-    for (let i = 0; i < lines.length; i += 200) {
-      await sbWrite('bill_lines', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify(lines.slice(i, i + 200))
-      });
-    }
+    await sbWrite('bill_lines', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(lines)
+    });
   } catch (err) {
     btn.disabled = false; btn.textContent = '🔒 बिल सहेजें';
     say('err', /duplicate|unique/i.test(err.message)
